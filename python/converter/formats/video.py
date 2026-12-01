@@ -82,6 +82,17 @@ def make_converter(target):
     return convert
 
 
+def video_to_text(input_path, output_path):
+    """動画に含まれる音声を、日本語のテキストにする。"""
+
+    ffprobe = _find("ffprobe", "CONVERTER_FFPROBE")
+    _probe(ffprobe, input_path, time.monotonic() + _timeout(), needs_video=False)
+
+    from converter.formats.audio import audio_to_text
+
+    audio_to_text(input_path, output_path)
+
+
 def _timeout():
     try:
         value = float(os.environ.get("CONVERTER_FFMPEG_TIMEOUT", DEFAULT_TIMEOUT_SECONDS))

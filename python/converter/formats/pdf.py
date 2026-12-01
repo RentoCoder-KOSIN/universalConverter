@@ -4,6 +4,8 @@ import zipfile
 
 # PDF → テキストで読むページ数の上限
 MAX_TEXT_PAGES = 200
+# OCR renders each page, so keep this operation within the PDF image-rendering limit.
+MAX_OCR_PAGES = 50
 # PDF → 画像で変換するページ数の上限（ZIP にまとめる場合）
 MAX_IMAGE_PAGES = 50
 # 画像化する解像度と、1 ページあたりの最大画素数
@@ -36,6 +38,87 @@ def pdf_to_txt(input_path, output_path):
 
     with open(output_path, "w", encoding="utf-8", newline="\n") as file:
         file.write(result + "\n")
+
+
+def pdf_to_txt_ocr(input_path, output_path):
+    """PDF のテキストとページ画像の文字を抽出し、UTF-8 のテキストにする。"""
+
+    import shutil
+    import subprocess
+
+    executable = shutil.which("tesseract")
+    if executable is None:
+        raise ImportError("Tesseract OCR が見つかりません")
+
+    reader = _open_reader(input_path)
+    page_count = len(reader.pages)
+    if page_count > MAX_OCR_PAGES:
+        raise ValueError(f"OCR できるページ数は最大 {MAX_OCR_PAGES} ページです")
+
+    pages = []
+    with _open_pdfium(input_path) as pdf:
+        for index, page in enumerate(reader.pages):
+            try:
+                extracted = page.extract_text() or ""
+            except Exception:
+                extracted = ""
+
+            image = _render_page(pdf, index)
+            try:
+                result = subprocess.run(
+                    [executable, "stdin", "stdout", "-l", "jpn+eng", "--psm", "3"],
+                    input=_image_bytes(image),
+                    capture_output=True,
+                    timeout=30,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                raise ValueError("文字の読み取りに時間がかかりすぎました") from None
+            finally:
+                image.close()
+
+            if result.returncode != 0:
+                raise ValueError("文字を読み取れませんでした。日本語 OCR データが必要です")
+
+            recognized = result.stdout.decode("utf-8", errors="replace").strip()
+            pages.append(_merge_text_and_ocr(extracted, recognized))
+
+    text = "\n\n".join(page for page in pages if page).strip()
+    if not text:
+        raise ValueError("PDF から文字を見つけられませんでした")
+
+    with open(output_path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text + "\n")
+
+
+def _merge_text_and_ocr(extracted, recognized):
+    """テキストレイヤーを保ち、OCR 結果のうち未収録の行を追加する。"""
+
+    import re
+
+    if not extracted:
+        return recognized
+    if not recognized:
+        return extracted.strip()
+
+    existing = re.sub(r"\s+", "", extracted).casefold()
+    additions = [
+        line.strip()
+        for line in recognized.splitlines()
+        if line.strip() and re.sub(r"\s+", "", line).casefold() not in existing
+    ]
+
+    return "\n".join([extracted.strip(), *additions])
+
+
+def _image_bytes(image):
+    """Pillow の画像を Tesseract の入力用 PNG bytes にする。"""
+
+    import io
+
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 def pdf_first_page_to_png(input_path, output_path):

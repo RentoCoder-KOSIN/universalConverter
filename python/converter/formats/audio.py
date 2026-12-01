@@ -6,7 +6,7 @@ import time
 
 # 読み込みを許可するコンテナ形式（ffprobe の format_name に含まれる名前）。
 # ここに無い形式（HLS のプレイリストや動画専用の形式など）は拒否する。
-ALLOWED_INPUT_FORMATS = {"mp3", "wav", "flac", "ogg", "m4a"}
+ALLOWED_INPUT_FORMATS = {"mp3", "wav", "flac", "ogg", "m4a", "matroska", "webm"}
 
 # 音声の最大長（秒）。圧縮率の高い小さなファイルから巨大な出力ができるのを防ぐ。
 MAX_DURATION_SECONDS = 180
@@ -138,13 +138,13 @@ def _probe(ffprobe, input_path, deadline):
 
     if result.returncode != 0 or not isinstance(info, dict):
         raise ValueError(
-            "音声として読み込めません（対応: MP3 / WAV / M4A / FLAC / OGG）"
+            "音声として読み込めません（対応: MP3 / WAV / M4A / FLAC / OGG / WebM）"
         )
 
     format_names = set(str(info.get("format", {}).get("format_name", "")).split(","))
     if not format_names & ALLOWED_INPUT_FORMATS and "mov" not in format_names:
         raise ValueError(
-            "音声として読み込めません（対応: MP3 / WAV / M4A / FLAC / OGG）"
+            "音声として読み込めません（対応: MP3 / WAV / M4A / FLAC / OGG / WebM）"
         )
 
     audio_streams = [

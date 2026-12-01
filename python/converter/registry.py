@@ -16,9 +16,11 @@ from converter.formats.pdf import (
     pdf_page_to_png,
     pdf_to_png_zip,
     pdf_to_txt,
+    pdf_to_txt_ocr,
 )
 from converter.formats.text import json_format, txt_to_utf8
 from converter.formats.video import make_converter as make_video_converter
+from converter.formats.video import video_to_text
 
 OPERATIONS = {
     # データ
@@ -47,8 +49,10 @@ OPERATIONS = {
     "video_to_mp4_small": make_video_converter("mp4_small"),
     "video_to_webm": make_video_converter("webm"),
     "video_extract_audio": make_video_converter("extract_audio"),
+    "video_to_text": video_to_text,
     # PDF（pypdf / pypdfium2 / Pillow が必要）
     "pdf_to_txt": pdf_to_txt,
+    "pdf_to_txt_ocr": pdf_to_txt_ocr,
     "pdf_first_page_to_png": pdf_first_page_to_png,
     "pdf_page_to_png": pdf_page_to_png,
     "pdf_to_png_zip": pdf_to_png_zip,
