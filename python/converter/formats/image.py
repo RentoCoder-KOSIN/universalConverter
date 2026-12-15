@@ -1,7 +1,7 @@
 import warnings
 
 # 読み込みを許可する形式。内容から判定し、ここに無い形式（TIFF など）は拒否する。
-ALLOWED_INPUT_FORMATS = ["PNG", "JPEG", "WEBP", "BMP", "GIF"]
+ALLOWED_INPUT_FORMATS = ["PNG", "JPEG", "WEBP", "BMP", "GIF", "HEIF"]
 
 # 画像の最大画素数。これを超える画像は「画像爆弾」の可能性があるため拒否する。
 MAX_PIXELS = 25_000_000
@@ -82,6 +82,13 @@ def load_image(input_path):
 
     # Pillow は必要になったときだけ読み込む（未導入でもテキスト変換は使えるように）
     from PIL import Image, ImageOps
+
+    if str(input_path).lower().endswith((".heic", ".heif")):
+        try:
+            import pillow_heif
+        except ImportError:
+            raise ImportError("HEIC 画像の読み込みには pillow-heif が必要です") from None
+        pillow_heif.register_heif_opener()
 
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 

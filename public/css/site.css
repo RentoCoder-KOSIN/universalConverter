@@ -825,7 +825,8 @@ main {
     font-weight: 700;
 }
 
-.page-options input {
+.page-options input,
+.page-options textarea {
     width: min(100%, 12rem);
     padding: 0.65rem 0.8rem;
     border: 1px solid var(--line);
@@ -835,9 +836,16 @@ main {
     font: inherit;
 }
 
-.page-options input:focus-visible {
+.page-options input:focus-visible,
+.page-options textarea:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
+}
+
+.page-options textarea {
+    width: min(100%, 32rem);
+    min-height: 7rem;
+    resize: vertical;
 }
 
 .alert {

@@ -37,6 +37,9 @@ class ConverterController extends Controller
             'operation.required' => '変換の種類を選んでください。',
             'operation.in' => '未対応の変換の種類です。',
             'file.required' => 'ファイルを選んでください。',
+            'text.required' => 'QR コードにする文字や URL を入力してください。',
+            'text.string' => '文字や URL を入力してください。',
+            'text.max' => 'QR コードにできる文字数は 2,000 文字以内です。',
             'file.file' => 'ファイルのアップロードに失敗しました。',
             'file.max' => 'ファイルサイズが上限（:max KB）を超えています。',
             'page.required' => 'PNG にするページ番号を入力してください。',
@@ -53,9 +56,14 @@ class ConverterController extends Controller
         $operationName = $request->input('operation');
         $operation = $operations[$operationName];
 
-        $request->validate([
-            'file' => ['required', 'file', 'max:'.($operation['max_upload_kb'] ?? config('converter.max_upload_kb'))],
-        ], $messages);
+        $isTextInput = ($operation['input_mode'] ?? null) === 'text';
+        if ($isTextInput) {
+            $request->validate(['text' => ['required', 'string', 'max:2000']], $messages);
+        } else {
+            $request->validate([
+                'file' => ['required', 'file', 'max:'.($operation['max_upload_kb'] ?? config('converter.max_upload_kb'))],
+            ], $messages);
+        }
 
         $pageNumber = null;
         if ($operationName === 'pdf_page_to_png') {
@@ -65,11 +73,11 @@ class ConverterController extends Controller
             $pageNumber = $request->integer('page');
         }
 
-        $upload = $request->file('file');
+        $upload = $isTextInput ? null : $request->file('file');
 
         // 拡張子は使い方の案内として確認する。内容の検証は Python 側で行う。
-        $extension = strtolower($upload->getClientOriginalExtension());
-        if (! in_array($extension, $operation['input_extensions'], true)) {
+        $extension = $isTextInput ? 'txt' : strtolower($upload->getClientOriginalExtension());
+        if (! $isTextInput && ! in_array($extension, $operation['input_extensions'], true)) {
             return back()
                 ->withInput($request->only('operation', 'page'))
                 ->withErrors(['file' => $operation['label'].' には .'.implode(' / .', $operation['input_extensions']).' ファイルを選んでください。']);
@@ -87,7 +95,11 @@ class ConverterController extends Controller
             $inputName = 'input.'.$extension;
             $outputPath = $workDir.'/output.'.$outputExtension;
 
-            $upload->move($workDir, $inputName);
+            if ($isTextInput) {
+                File::put($workDir.'/'.$inputName, $request->string('text')->toString());
+            } else {
+                $upload->move($workDir, $inputName);
+            }
 
             if ($request->expectsJson() && $converter->timeoutFor($operationName) >= 60) {
                 $taskId = (string) Str::uuid();
@@ -97,7 +109,7 @@ class ConverterController extends Controller
                     'work_dir' => $workDir,
                     'input_path' => $workDir.'/'.$inputName,
                     'output_path' => $outputPath,
-                    'download_name' => $this->downloadName($upload->getClientOriginalName(), $outputExtension),
+                    'download_name' => $this->downloadName($isTextInput ? 'qrcode' : $upload->getClientOriginalName(), $outputExtension),
                     'mime' => $operation['mime'],
                 ];
 
@@ -138,7 +150,7 @@ class ConverterController extends Controller
             function () use ($contents) {
                 echo $contents;
             },
-            $this->downloadName($upload->getClientOriginalName(), $outputExtension),
+            $this->downloadName($isTextInput ? 'qrcode' : $upload->getClientOriginalName(), $outputExtension),
             ['Content-Type' => $this->contentType($operation['mime'])],
         );
     }

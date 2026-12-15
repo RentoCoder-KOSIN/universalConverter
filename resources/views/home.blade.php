@@ -14,17 +14,20 @@
 
     <section class="hero">
         <h1>ファイルの形式を、<br>かんたんに変えよう。</h1>
-        <p>CSV、画像、音声、動画、PDF、ZIP の変換に加え、音声の文字起こしや画像の文字抽出、画像の軽量化もできます。</p>
+        <p>データ形式、Excel、画像、音声、動画、PDF、字幕、3Dモデルの変換に加え、QRコードの作成や文字起こしもできます。</p>
         <a class="button" href="{{ route('converter.index') }}">変換をはじめる</a>
     </section>
 
     <section class="spec" aria-label="対応している変換">
         @foreach ($groups as $group => $items)
+            @php
+                $isTextGroup = $items->every(fn ($o) => ($o['input_mode'] ?? null) === 'text');
+            @endphp
             <article class="spec-card" data-tone="{{ ($loop->iteration - 1) % 6 + 1 }}">
                 <header>
                     <span class="icon-bubble" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="{{ $icons[$group] ?? $fallbackIcon }}"/></svg></span>
                     <h2>{{ $group }}</h2>
-                    <span class="pill">上限 {{ number_format($items->max(fn ($o) => $o['max_upload_kb'] ?? $maxUploadKb) / 1024, 0) }} MB</span>
+                    <span class="pill">{{ $isTextGroup ? '2,000 文字まで' : '上限 '.number_format($items->max(fn ($o) => $o['max_upload_kb'] ?? $maxUploadKb) / 1024, 0).' MB' }}</span>
                 </header>
                 <ul>
                     @foreach ($items as $operation)

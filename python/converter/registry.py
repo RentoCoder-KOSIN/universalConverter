@@ -19,6 +19,11 @@ from converter.formats.pdf import (
     pdf_to_txt_ocr,
 )
 from converter.formats.text import json_format, txt_to_utf8
+from converter.formats.structured import make_structured_converter
+from converter.formats.spreadsheet import csv_to_xlsx, json_to_xlsx, xlsx_to_csv, xlsx_to_json
+from converter.formats.qr import text_to_qr
+from converter.formats.subtitle import subtitle_convert
+from converter.formats.model3d import model3d_convert
 from converter.formats.video import make_converter as make_video_converter
 from converter.formats.video import video_to_text
 
@@ -26,6 +31,23 @@ OPERATIONS = {
     # データ
     "csv_to_json": csv_to_json,
     "json_to_csv": json_to_csv,
+    "csv_to_xlsx": csv_to_xlsx,
+    "json_to_xlsx": json_to_xlsx,
+    "xlsx_to_csv": xlsx_to_csv,
+    "xlsx_to_json": xlsx_to_json,
+    "json_to_yaml": make_structured_converter("json", "yaml"),
+    "json_to_toml": make_structured_converter("json", "toml"),
+    "yaml_to_json": make_structured_converter("yaml", "json"),
+    "yaml_to_toml": make_structured_converter("yaml", "toml"),
+    "toml_to_json": make_structured_converter("toml", "json"),
+    "toml_to_yaml": make_structured_converter("toml", "yaml"),
+    "text_to_qr": text_to_qr,
+    "srt_to_vtt": subtitle_convert,
+    "vtt_to_srt": subtitle_convert,
+    "model3d_to_obj": model3d_convert,
+    "model3d_to_stl": model3d_convert,
+    "model3d_to_ply": model3d_convert,
+    "model3d_to_glb": model3d_convert,
     # テキスト
     "json_format": json_format,
     "txt_to_utf8": txt_to_utf8,

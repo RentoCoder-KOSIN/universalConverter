@@ -39,6 +39,7 @@
                 @foreach ($groups as $group => $items)
                     @php
                         $groupId = 'group-'.$loop->iteration;
+                        $isTextGroup = $items->every(fn ($o) => ($o['input_mode'] ?? null) === 'text');
                         $groupLimitKb = $items->max(fn ($o) => $o['max_upload_kb'] ?? $maxUploadKb);
                         $tone = ($loop->iteration - 1) % 6 + 1;
                     @endphp
@@ -46,7 +47,7 @@
                         <div class="group-head">
                             <span class="icon-bubble" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="{{ $icons[$group] ?? $fallbackIcon }}"/></svg></span>
                             <h3 class="group-name" id="{{ $groupId }}-name">{{ $group }}</h3>
-                            <span class="pill group-limit">上限 {{ number_format($groupLimitKb / 1024, 0) }} MB</span>
+                            <span class="pill group-limit">{{ $isTextGroup ? '2,000 文字まで' : '上限 '.number_format($groupLimitKb / 1024, 0).' MB' }}</span>
                         </div>
                         @if (isset($notes[$group]))
                             <p class="group-note">{{ $notes[$group] }}</p>
@@ -60,6 +61,7 @@
                                            data-in="{{ implode(',', $operation['input_extensions']) }}"
                                            data-out="{{ $operation['output_extension'] ?? '' }}"
                                            data-needs-page="{{ $key === 'pdf_page_to_png' ? 'true' : 'false' }}"
+                                           data-input-mode="{{ $operation['input_mode'] ?? 'file' }}"
                                            data-limit-kb="{{ $operation['max_upload_kb'] ?? $maxUploadKb }}"
                                            @checked($key === $selectedKey)
                                            required>
@@ -102,7 +104,7 @@
                 </div>
             </div>
 
-            <div>
+            <div id="upload-section">
                 <div class="dropzone" id="dropzone">
                     <input id="file" type="file" name="file" required aria-label="変換するファイル" aria-describedby="file-hint">
                     <span class="dropzone-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>
@@ -110,6 +112,12 @@
                     <span class="dropzone-sub" id="dropzone-sub">上限 {{ number_format($selectedLimitKb / 1024, 0) }} MB</span>
                 </div>
                 <p class="hint" id="file-hint"></p>
+            </div>
+
+            <div id="text-input-section" class="page-options" hidden>
+                <label for="text">QR コードにする文字・URL</label>
+                <textarea id="text" name="text" rows="4" maxlength="2000" placeholder="https://example.com"></textarea>
+                <p class="hint">最大 2,000 文字。入力した内容は変換後に保存されません。</p>
             </div>
 
             <div id="page-options" class="page-options" @if ($selectedKey !== 'pdf_page_to_png') hidden @endif>
@@ -135,7 +143,11 @@
             <p class="limits">
                 <strong>1 ファイルの上限</strong><br>
                 @foreach ($groups as $group => $items)
-                    {{ $group }} {{ number_format($items->max(fn ($o) => $o['max_upload_kb'] ?? $maxUploadKb) / 1024, 0) }} MB{{ $loop->last ? '' : '、' }}
+                    @if ($items->every(fn ($o) => ($o['input_mode'] ?? null) === 'text'))
+                        {{ $group }} 2,000 文字まで{{ $loop->last ? '' : '、' }}
+                    @else
+                        {{ $group }} {{ number_format($items->max(fn ($o) => $o['max_upload_kb'] ?? $maxUploadKb) / 1024, 0) }} MB{{ $loop->last ? '' : '、' }}
+                    @endif
                 @endforeach
                 <br>形式ごとの制限は <a href="{{ url('/') }}">対応形式</a> のページにあります。混み合っているときは、しばらく待ってからもう一度お試しください。
             </p>
@@ -166,6 +178,9 @@
             const status = document.getElementById('status');
             const pageOptions = document.getElementById('page-options');
             const pageInput = document.getElementById('page');
+            const textInput = document.getElementById('text');
+            const textInputSection = document.getElementById('text-input-section');
+            const uploadSection = document.getElementById('upload-section');
 
             const idleMain = zoneMain.textContent;
             const idleState = stateText.dataset.idle;
@@ -252,6 +267,17 @@
                 hint.textContent = '';
                 hint.classList.remove('is-warn');
 
+                if (op.dataset.inputMode === 'text') {
+                    const hasText = textInput.value.trim().length > 0;
+                    submit.disabled = working || !hasText;
+                    if (hasText && !working) {
+                        setState('ready', '変換できます');
+                    } else if (!working) {
+                        setState('', idleState);
+                    }
+                    return;
+                }
+
                 if (!file.files.length) {
                     submit.disabled = true;
                     if (!working) { setState('', idleState); }
@@ -286,6 +312,11 @@
 
                 // 変換の種類に合わせて、選べるファイルの拡張子を絞る
                 file.accept = op.dataset.accept;
+                const usesText = op.dataset.inputMode === 'text';
+                uploadSection.hidden = usesText;
+                textInputSection.hidden = !usesText;
+                file.required = !usesText;
+                textInput.required = usesText;
                 const needsPage = op.dataset.needsPage === 'true';
                 pageOptions.hidden = !needsPage;
                 pageInput.required = needsPage;
@@ -314,6 +345,7 @@
             }
 
             radios.forEach(function (radio) { radio.addEventListener('change', sync); });
+            textInput.addEventListener('input', checkFile);
 
             file.addEventListener('change', function () {
                 const has = file.files.length > 0;
@@ -383,7 +415,7 @@
                 event.preventDefault();
                 if (working) { return; }
 
-                setWorking('ファイルを送信しています。変換が終わるとダウンロードが始まります。');
+                setWorking('入力内容を送信しています。変換が終わるとダウンロードが始まります。');
 
                 try {
                     const response = await fetch(form.action, {
