@@ -74,13 +74,14 @@ class ConverterController extends Controller
         }
 
         $imageOptions = [];
-        if (in_array($operationName, ['image_to_png', 'image_to_jpeg', 'image_to_webp', 'image_to_bmp', 'image_to_gif', 'image_compress_webp'], true)) {
+        if (in_array($operationName, ['image_to_png', 'image_to_jpeg', 'image_to_webp', 'image_to_bmp', 'image_to_gif', 'image_compress_webp', 'image_remove_background'], true)) {
             $request->validate([
                 'quality' => ['nullable', 'integer', 'min:10', 'max:100'],
                 'width' => ['nullable', 'integer', 'min:1', 'max:10000'],
                 'height' => ['nullable', 'integer', 'min:1', 'max:10000'],
                 'preserve_transparency' => ['nullable', 'boolean'],
                 'color_space' => ['nullable', 'in:RGB,grayscale'],
+                'tolerance' => ['nullable', 'integer', 'min:0', 'max:100'],
             ]);
             $imageOptions = [
                 'quality' => $request->integer('quality', 90),
@@ -88,6 +89,7 @@ class ConverterController extends Controller
                 'height' => $request->integer('height') ?: null,
                 'preserve_transparency' => $request->boolean('preserve_transparency'),
                 'color_space' => $request->input('color_space', 'RGB'),
+                'tolerance' => $request->integer('tolerance', 32),
             ];
         }
 

@@ -8,7 +8,7 @@
 from converter.formats.archive import targz_to_zip, zip_info, zip_to_targz
 from converter.formats.audio import audio_to_text, make_converter as make_audio_converter
 from converter.formats.csv_json import csv_to_json
-from converter.formats.image import compress_webp, image_to_text, make_converter
+from converter.formats.image import compress_webp, image_to_text, make_converter, remove_background
 from converter.formats.json_csv import json_to_csv
 from converter.formats.pdf import (
     image_to_pdf,
@@ -63,6 +63,7 @@ OPERATIONS = {
     "image_to_webp": make_converter("webp"),
     "image_to_bmp": make_converter("bmp"),
     "image_to_gif": make_converter("gif"),
+    "image_remove_background": remove_background,
     "image_compress_webp": compress_webp,
     "image_to_text": image_to_text,
     # 音声（FFmpeg / ffprobe が必要。未導入のときは変換実行時にエラーを返す）

@@ -51,7 +51,7 @@ return [
     'group_notes' => [
         'データ' => 'CSV と JSON を相互に変換します。',
         'テキスト' => 'JSON の整形・検証と、UTF-8 / Shift_JIS / EUC-JP / UTF-16 の文字コードを UTF-8 に変換できます。',
-        '画像' => 'WebP への軽量化と HEIC / HEIF の読み込みに対応。アニメーション GIF は先頭フレームだけになり、撮影情報などのメタデータは引き継ぎません。',
+        '画像' => '背景色を透過する機能は、単色やシンプルな背景に適しています。WebP への軽量化と HEIC / HEIF の読み込みにも対応。アニメーション GIF は先頭フレームだけになり、撮影情報などのメタデータは引き継ぎません。',
         '音声' => '3 分まで、変換後 32 MB までです。文字起こしは Whisper の初回モデル取得後、音声をサーバー内で処理します。',
         'PDF' => '通常の文字抽出に加え、スキャン画像内の文字も OCR で読み取れます。OCR は 50 ページまでで、サーバーに Tesseract 日本語データが必要です。パスワード付きは扱えません。',
         '動画' => '60 秒まで、フル HD まで、変換後 50 MB までです。撮影場所などのメタデータは引き継がず、変換には時間がかかります。',
@@ -133,6 +133,14 @@ return [
             'input_extensions' => ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'heic', 'heif'],
             'output_extension' => 'png',
             'mime' => 'image/png',
+        ],
+        'image_remove_background' => [
+            'group' => '画像',
+            'label' => '背景色を透過 → PNG',
+            'input_extensions' => ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'heic', 'heif'],
+            'output_extension' => 'png',
+            'mime' => 'image/png',
+            'timeout' => 60,
         ],
         'image_to_jpeg' => [
             'group' => '画像',

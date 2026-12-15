@@ -1,4 +1,5 @@
 import warnings
+from statistics import median
 
 # 読み込みを許可する形式。内容から判定し、ここに無い形式（TIFF など）は拒否する。
 ALLOWED_INPUT_FORMATS = ["PNG", "JPEG", "WEBP", "BMP", "GIF", "HEIF"]
@@ -35,9 +36,18 @@ def compress_webp(input_path, output_path):
     image.save(output_path, format="WEBP", quality=78, method=6, optimize=True)
 
 
+def remove_background(input_path, output_path):
+    """Make the sampled background transparent in a PNG."""
+    _remove_background(input_path, output_path, {})
+
+
 def convert_with_options(operation, input_path, output_path, options):
     """Convert an image with bounded output quality and optional dimensions."""
     from PIL import Image, ImageOps
+
+    if operation == "image_remove_background":
+        _remove_background(input_path, output_path, options)
+        return
 
     target = "webp" if operation == "image_compress_webp" else operation.removeprefix("image_to_")
     if target not in _OUTPUT_FORMATS:
@@ -73,6 +83,46 @@ def convert_with_options(operation, input_path, output_path, options):
         if pillow_format == "WEBP":
             save_options["method"] = 6
     image.save(output_path, format=pillow_format, **save_options)
+
+
+def _remove_background(input_path, output_path, options):
+    """Make pixels similar to a sampled corner background transparent in a PNG."""
+    from PIL import Image, ImageChops, ImageStat
+
+    image = load_image(input_path).convert("RGBA")
+    rgb = image.convert("RGB")
+    width, height = image.size
+    sample_width = min(8, width)
+    sample_height = min(8, height)
+    corners = [
+        (0, 0),
+        (width - sample_width, 0),
+        (0, height - sample_height),
+        (width - sample_width, height - sample_height),
+    ]
+    tolerance = max(0, min(100, int(options.get("tolerance", 32))))
+    softness = max(8, tolerance // 3)
+    samples = []
+
+    for left, top in corners:
+        sample = rgb.crop((left, top, left + sample_width, top + sample_height))
+        samples.append(ImageStat.Stat(sample).mean)
+
+    background = tuple(round(median(channel_values)) for channel_values in zip(*samples))
+    difference = ImageChops.difference(rgb, Image.new("RGB", image.size, background))
+    distance = ImageChops.lighter(
+        ImageChops.lighter(difference.getchannel("R"), difference.getchannel("G")),
+        difference.getchannel("B"),
+    )
+
+    alpha_table = [
+        0 if value <= tolerance else min(255, round((value - tolerance) * 255 / softness))
+        for value in range(256)
+    ]
+    background_alpha = distance.point(alpha_table)
+    original_alpha = image.getchannel("A")
+    image.putalpha(ImageChops.multiply(original_alpha, background_alpha))
+    image.save(output_path, format="PNG", optimize=True)
 
 
 def image_to_text(input_path, output_path):

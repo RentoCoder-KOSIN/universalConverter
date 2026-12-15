@@ -61,6 +61,7 @@
                                            data-in="{{ implode(',', $operation['input_extensions']) }}"
                                            data-out="{{ $operation['output_extension'] ?? '' }}"
                                            data-needs-page="{{ $key === 'pdf_page_to_png' ? 'true' : 'false' }}"
+                                           data-needs-background="{{ $key === 'image_remove_background' ? 'true' : 'false' }}"
                                            data-input-mode="{{ $operation['input_mode'] ?? 'file' }}"
                                            data-limit-kb="{{ $operation['max_upload_kb'] ?? $maxUploadKb }}"
                                            @checked($key === $selectedKey)
@@ -125,6 +126,12 @@
                 <input id="page" name="page" type="number" min="1" max="50" value="{{ old('page', 1) }}"
                        @if ($selectedKey === 'pdf_page_to_png') required @endif>
                 <p class="hint">1〜50 の整数を指定してください。PDF のページ数を超える番号は指定できません。</p>
+            </div>
+
+            <div id="background-options" class="page-options" @if ($selectedKey !== 'image_remove_background') hidden @endif>
+                <label for="background-tolerance">背景色の許容範囲 <output id="background-tolerance-value">32</output></label>
+                <input id="background-tolerance" name="tolerance" type="range" min="0" max="100" value="32">
+                <p class="hint">画像の四隅から背景色を推定します。単色やシンプルな背景に適しています。範囲を上げると、似た色も透明になります。</p>
             </div>
 
             @if ($errors->any())
@@ -229,6 +236,9 @@
             const status = document.getElementById('status');
             const pageOptions = document.getElementById('page-options');
             const pageInput = document.getElementById('page');
+            const backgroundOptions = document.getElementById('background-options');
+            const backgroundTolerance = document.getElementById('background-tolerance');
+            const backgroundToleranceValue = document.getElementById('background-tolerance-value');
             const textInput = document.getElementById('text');
             const textInputSection = document.getElementById('text-input-section');
             const uploadSection = document.getElementById('upload-section');
@@ -390,6 +400,7 @@
                 const needsPage = op.dataset.needsPage === 'true';
                 pageOptions.hidden = !needsPage;
                 pageInput.required = needsPage;
+                backgroundOptions.hidden = op.dataset.needsBackground !== 'true';
 
                 readName.textContent = op.dataset.label;
                 readIn.replaceChildren.apply(readIn, op.dataset.in.split(',').map(function (e) {
@@ -416,6 +427,9 @@
 
             radios.forEach(function (radio) { radio.addEventListener('change', sync); });
             textInput.addEventListener('input', checkFile);
+            backgroundTolerance.addEventListener('input', function () {
+                backgroundToleranceValue.value = backgroundTolerance.value;
+            });
 
             file.addEventListener('change', function () {
                 const has = file.files.length > 0;
