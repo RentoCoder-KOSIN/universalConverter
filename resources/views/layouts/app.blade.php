@@ -3,6 +3,14 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>
+        (() => {
+            const theme = localStorage.getItem('converter-theme');
+            if (theme === 'light' || theme === 'dark') {
+                document.documentElement.dataset.theme = theme;
+            }
+        })();
+    </script>
     <title>@yield('title', 'Universal Converter')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,6 +32,10 @@
                 <a href="{{ url('/') }}" @if (request()->is('/')) aria-current="page" @endif>対応形式</a>
                 <a href="{{ url('/converter') }}" @if (request()->is('converter')) aria-current="page" @endif>変換・解析する</a>
             </nav>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="ダークモードに切り替え" aria-pressed="false">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>
+                <span>ダーク</span>
+            </button>
         </div>
     </header>
 
@@ -38,5 +50,28 @@
     </footer>
 
     @stack('scripts')
+    <script>
+        (() => {
+            const button = document.getElementById('theme-toggle');
+            const media = window.matchMedia('(prefers-color-scheme: dark)');
+            const isDark = () => document.documentElement.dataset.theme
+                ? document.documentElement.dataset.theme === 'dark'
+                : media.matches;
+            const update = () => {
+                const dark = isDark();
+                button.setAttribute('aria-pressed', String(dark));
+                button.querySelector('span').textContent = dark ? 'ライト' : 'ダーク';
+                button.setAttribute('aria-label', dark ? 'ライトモードに切り替え' : 'ダークモードに切り替え');
+            };
+            button.addEventListener('click', () => {
+                const theme = isDark() ? 'light' : 'dark';
+                document.documentElement.dataset.theme = theme;
+                localStorage.setItem('converter-theme', theme);
+                update();
+            });
+            media.addEventListener('change', update);
+            update();
+        })();
+    </script>
 </body>
 </html>
