@@ -33,7 +33,7 @@ class PythonConverter
     /**
      * @throws ConversionException
      */
-    public function convert(string $operation, string $inputPath, string $outputPath, ?int $pageNumber = null): void
+    public function convert(string $operation, string $inputPath, string $outputPath, ?int $pageNumber = null, array $options = []): void
     {
         if (! array_key_exists($operation, config('converter.operations'))) {
             throw new ConversionException('未対応の変換形式です。');
@@ -53,6 +53,10 @@ class PythonConverter
         if ($pageNumber !== null) {
             $arguments[] = '--page';
             $arguments[] = (string) $pageNumber;
+        }
+        if ($options !== []) {
+            $arguments[] = '--options';
+            $arguments[] = json_encode($options, JSON_THROW_ON_ERROR);
         }
 
         $process = new Process(

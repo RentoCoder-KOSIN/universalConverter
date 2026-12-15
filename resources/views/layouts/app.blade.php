@@ -22,7 +22,7 @@
             </a>
             <nav class="site-nav" aria-label="メイン">
                 <a href="{{ url('/') }}" @if (request()->is('/')) aria-current="page" @endif>対応形式</a>
-                <a href="{{ url('/converter') }}" @if (request()->is('converter')) aria-current="page" @endif>変換する</a>
+                <a href="{{ url('/converter') }}" @if (request()->is('converter')) aria-current="page" @endif>変換・解析する</a>
             </nav>
         </div>
     </header>
@@ -34,7 +34,7 @@
     </main>
 
     <footer class="site-footer">
-        <div class="wrap">アップロードしたファイルは、変換が終わると削除されます。変換結果もサーバーには残りません。</div>
+        <div class="wrap">アップロードしたファイルと変換結果は処理後に削除されます。履歴にはファイル名と変換内容のみをセッション内に一時保存します。</div>
     </footer>
 
     @stack('scripts')

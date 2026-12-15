@@ -35,6 +35,46 @@ def compress_webp(input_path, output_path):
     image.save(output_path, format="WEBP", quality=78, method=6, optimize=True)
 
 
+def convert_with_options(operation, input_path, output_path, options):
+    """Convert an image with bounded output quality and optional dimensions."""
+    from PIL import Image, ImageOps
+
+    target = "webp" if operation == "image_compress_webp" else operation.removeprefix("image_to_")
+    if target not in _OUTPUT_FORMATS:
+        raise ValueError("未対応の画像変換です")
+    image = load_image(input_path)
+    if options.get("color_space") == "grayscale":
+        if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
+            rgba = image.convert("RGBA")
+            grayscale = ImageOps.grayscale(rgba)
+            grayscale.putalpha(rgba.getchannel("A"))
+            image = grayscale
+        else:
+            image = image.convert("L")
+    width = options.get("width")
+    height = options.get("height")
+    if width or height:
+        ratio = min((width or image.width) / image.width, (height or image.height) / image.height)
+        size = (max(1, round(image.width * ratio)), max(1, round(image.height * ratio)))
+        image = ImageOps.contain(image, size, method=Image.Resampling.LANCZOS)
+
+    if not options.get("preserve_transparency", True) and image.mode in ("RGBA", "LA", "P"):
+        rgba = image.convert("RGBA")
+        background = Image.new("RGB", rgba.size, (255, 255, 255))
+        background.paste(rgba, mask=rgba.getchannel("A"))
+        image = background
+
+    pillow_format = _OUTPUT_FORMATS[target]
+    image = _prepare(image, pillow_format)
+    quality = max(10, min(100, int(options.get("quality", 90))))
+    save_options = {}
+    if pillow_format in ("JPEG", "WEBP"):
+        save_options = {"quality": quality, "optimize": True}
+        if pillow_format == "WEBP":
+            save_options["method"] = 6
+    image.save(output_path, format=pillow_format, **save_options)
+
+
 def image_to_text(input_path, output_path):
     """Tesseract OCR で日本語と英語の文字を抽出する。"""
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from converter.registry import get_operation, operation_names
 
 
-def convert(operation, input_path, output_path, page_number=None):
+def convert(operation, input_path, output_path, page_number=None, options=None):
     """指定された変換処理を実行する。"""
 
     func = get_operation(operation)
@@ -23,7 +23,10 @@ def convert(operation, input_path, output_path, page_number=None):
 
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    if operation == "pdf_page_to_png":
+    if operation.startswith("image_") and options:
+        from converter.formats.image import convert_with_options
+        convert_with_options(operation, input_file, output_file, options)
+    elif operation == "pdf_page_to_png":
         func(input_file, output_file, page_number)
     else:
         func(input_file, output_file)
@@ -45,15 +48,18 @@ def main():
     parser.add_argument("input", help="入力ファイルのパス")
     parser.add_argument("output", help="出力ファイルのパス")
     parser.add_argument("--page", type=int, help="PDF から PNG にするページ番号（1 始まり）")
+    parser.add_argument("--options", help="変換オプション（JSON）")
 
     args = parser.parse_args()
 
     try:
+        options = json.loads(args.options) if args.options else None
         output_file = convert(
             args.operation,
             args.input,
             args.output,
             args.page,
+            options,
         )
 
         print(json.dumps({

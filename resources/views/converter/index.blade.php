@@ -153,6 +153,57 @@
             </p>
         </div>
     </form>
+
+    <section class="tool-panel" aria-labelledby="inspector-title">
+        <div class="tool-panel-head">
+            <div><p class="tool-eyebrow">SMART CONVERT</p><h2 id="inspector-title">Universal Inspector</h2><p>ファイルを選ぶと形式や特徴を調べ、変換候補を提案します。</p></div>
+            <button class="button secondary" id="analyze-file" data-url="{{ route('converter.inspect', [], false) }}" type="button">選択中のファイルを解析</button>
+        </div>
+        <div id="inspector-result" class="inspector-result" aria-live="polite"><p>変換画面でファイルを選ぶと、ここに解析結果が表示されます。</p></div>
+        <div class="recommendations" id="recommendations"></div>
+    </section>
+
+    <section class="tool-panel" aria-labelledby="batch-title">
+        <div class="tool-panel-head"><div><p class="tool-eyebrow">BATCH</p><h2 id="batch-title">一括変換</h2><p>同じ形式のファイルを最大 10 件まとめて変換し、ZIP で受け取れます。</p></div></div>
+        <form id="batch-form" method="POST" action="{{ route('converter.batch', [], false) }}" enctype="multipart/form-data">
+            @csrf
+            <div class="tool-controls">
+                <label>変換形式<select name="operation" id="batch-operation">
+                    @foreach ($operations as $key => $operation)
+                        @if (($operation['input_mode'] ?? null) !== 'text')
+                            <option value="{{ $key }}">{{ $operation['label'] }}</option>
+                        @endif
+                    @endforeach
+                </select></label>
+                <label>ファイル（最大 10 件）<input type="file" name="files[]" id="batch-files" multiple required></label>
+                <button class="button" id="batch-submit" type="submit">まとめて変換して ZIP を保存</button>
+            </div>
+            <p class="status" id="batch-status" role="status"></p>
+        </form>
+    </section>
+
+    <section class="tool-panel" aria-labelledby="lab-title">
+        <div class="tool-panel-head"><div><p class="tool-eyebrow">CONVERSION LAB</p><h2 id="lab-title">Conversion Lab</h2><p>画像変換の出力品質やサイズを調整します。プレビューで変換前後を比べられます。</p></div></div>
+        <div class="tool-controls lab-controls">
+            <label>品質 <output id="quality-value">90</output><input id="quality" name="quality" form="converter-form" type="range" min="10" max="100" value="90"></label>
+            <label>幅（px）<input id="image-width" name="width" form="converter-form" type="number" min="1" max="10000" placeholder="元のサイズ"></label>
+            <label>高さ（px）<input id="image-height" name="height" form="converter-form" type="number" min="1" max="10000" placeholder="元のサイズ"></label>
+            <label>色空間<select id="color-space" name="color_space" form="converter-form"><option value="RGB">カラー</option><option value="grayscale">グレースケール</option></select></label>
+            <label class="check-label"><input id="preserve-transparency" name="preserve_transparency" form="converter-form" type="checkbox" value="1" checked> 透明度を維持</label>
+        </div>
+        <div class="preset-controls">
+            <label>設定プリセット<select id="preset-select"><option value="">プリセットを選択</option></select></label>
+            <button type="button" class="button secondary" id="save-preset">現在の設定を保存</button>
+            <button type="button" class="button secondary" id="favorite-operation">この変換をお気に入りに追加</button>
+        </div>
+        <div class="favorite-list" id="favorite-list" aria-label="お気に入りの変換"></div>
+        <div class="comparison" id="comparison" hidden>
+            <figure><figcaption>変換前</figcaption><img id="preview-before" alt="変換前のプレビュー"></figure>
+            <figure><figcaption>変換後</figcaption><img id="preview-after" alt="変換後のプレビュー"></figure>
+        </div>
+        <h3 class="history-title">最近の変換</h3>
+        <ol id="conversion-history" class="history-list"><li>変換履歴はこのブラウザーのセッション内に保存されます。</li></ol>
+    </section>
 @endsection
 
 @push('scripts')
@@ -181,6 +232,14 @@
             const textInput = document.getElementById('text');
             const textInputSection = document.getElementById('text-input-section');
             const uploadSection = document.getElementById('upload-section');
+            const analyzeButton = document.getElementById('analyze-file');
+            const inspectorResult = document.getElementById('inspector-result');
+            const recommendations = document.getElementById('recommendations');
+            const quality = document.getElementById('quality');
+            const qualityValue = document.getElementById('quality-value');
+            const comparison = document.getElementById('comparison');
+            let beforeUrl = null;
+            let afterUrl = null;
 
             const idleMain = zoneMain.textContent;
             const idleState = stateText.dataset.idle;
@@ -300,7 +359,18 @@
                     hint.classList.add('is-warn');
                     if (!working) { setState('warn', 'ファイルを確認してください'); }
                 } else if (!working) {
-                    setState('ready', '変換できます');
+                    const format = chosen.name.split('.').pop().toLowerCase();
+                    if (op.dataset.out === 'jpg' && ['png', 'webp', 'gif', 'heic', 'heif'].includes(format)) {
+                        hint.textContent = 'JPEG は透明度を保持できないため、透明部分は白背景になります。';
+                        hint.classList.add('is-warn');
+                        setState('warn', '変換時の注意があります');
+                    } else if (format === 'gif' && op.dataset.out && op.dataset.out !== 'gif') {
+                        hint.textContent = 'アニメーション GIF は先頭フレームだけを変換します。';
+                        hint.classList.add('is-warn');
+                        setState('warn', '変換時の注意があります');
+                    } else {
+                        setState('ready', '変換できます');
+                    }
                 }
             }
 
@@ -352,6 +422,7 @@
                 zone.classList.toggle('has-file', has);
                 zoneMain.textContent = has ? file.files[0].name : idleMain;
                 sync();
+                if (has) { inspectSelectedFile(); }
             });
 
             ['dragenter', 'dragover'].forEach(function (name) {
@@ -359,6 +430,14 @@
             });
             ['dragleave', 'drop'].forEach(function (name) {
                 zone.addEventListener(name, function () { zone.classList.remove('is-over'); });
+            });
+            zone.addEventListener('dragover', function (event) { event.preventDefault(); });
+            zone.addEventListener('drop', function (event) {
+                event.preventDefault();
+                const dropped = event.dataTransfer && event.dataTransfer.files;
+                if (!dropped || !dropped.length) { return; }
+                const transfer = new DataTransfer(); transfer.items.add(dropped[0]); file.files = transfer.files;
+                file.dispatchEvent(new Event('change', { bubbles: true }));
             });
 
             function setWorking(message) {
@@ -438,6 +517,15 @@
                     }
 
                     const blob = await response.blob();
+                    if (file.files[0] && file.files[0].type.startsWith('image/') && blob.type.startsWith('image/')) {
+                        if (beforeUrl) { URL.revokeObjectURL(beforeUrl); }
+                        if (afterUrl) { URL.revokeObjectURL(afterUrl); }
+                        beforeUrl = URL.createObjectURL(file.files[0]);
+                        afterUrl = URL.createObjectURL(blob);
+                        document.getElementById('preview-before').src = beforeUrl;
+                        document.getElementById('preview-after').src = afterUrl;
+                        comparison.hidden = false;
+                    }
                     const disposition = response.headers.get('Content-Disposition') || '';
                     const utf8Name = disposition.match(/filename\*=UTF-8''([^;]+)/i);
                     const plainName = disposition.match(/filename="?([^";]+)"?/i);
@@ -454,12 +542,142 @@
                     setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
                     setState('ready', '変換が完了しました');
                     status.textContent = 'ダウンロードを開始しました。続けて別のファイルも変換できます。';
+                    loadHistory();
                     finishWorking();
                 } catch (error) {
                     showError(error instanceof Error ? error.message : '通信に失敗しました。接続を確認して、もう一度お試しください。');
                 }
 
             });
+
+            async function inspectSelectedFile() {
+                if (!file.files.length) { return; }
+                const data = new FormData();
+                data.append('file', file.files[0]);
+                data.append('_token', form.querySelector('input[name="_token"]').value);
+                inspectorResult.textContent = 'ファイルを解析しています…';
+                try {
+                    const response = await fetch(analyzeButton.dataset.url, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
+                    const result = await response.json();
+                    if (!response.ok) { throw new Error(result.message || 'ファイルを解析できませんでした。'); }
+                    renderAnalysis(result);
+                } catch (error) {
+                    inspectorResult.textContent = error instanceof Error ? error.message : '解析に失敗しました。';
+                }
+            }
+
+            function renderAnalysis(result) {
+                inspectorResult.replaceChildren();
+                const facts = [
+                    ['実際の形式', result.detected_format], ['MIME Type', result.mime], ['サイズ', result.size_label],
+                    ['解像度', result.details.resolution], ['文字コード', result.encoding], ['SHA-256', result.sha256],
+                    ['JSON', result.details.json_valid === true ? '有効' : (result.details.json_valid === false ? '形式エラー: ' + result.details.error : null)],
+                    ['JSON 構造', result.details.structure ? JSON.stringify(result.details.structure) : null],
+                    ['CSV 列数', result.details.columns], ['CSV 見出し', result.details.headers ? result.details.headers.join(' / ') : null],
+                    ['CSV データ型（先頭行）', result.details.sample_types ? result.details.sample_types.join(' / ') : null],
+                ].filter(function (fact) { return fact[1] !== undefined && fact[1] !== null; });
+                const list = document.createElement('dl');
+                list.className = 'inspector-facts';
+                facts.forEach(function (fact) {
+                    const term = document.createElement('dt'); term.textContent = fact[0];
+                    const detail = document.createElement('dd'); detail.textContent = String(fact[1]);
+                    list.append(term, detail);
+                });
+                inspectorResult.append(list);
+                if (result.warnings.length) {
+                    result.warnings.forEach(function (warning) { const item = document.createElement('p'); item.className = 'tool-warning'; item.textContent = warning; inspectorResult.append(item); });
+                }
+                recommendations.replaceChildren();
+                if (!result.recommendations.length) {
+                    recommendations.textContent = 'この形式に対応する変換はありません。解析結果を確認できます。';
+                    return;
+                }
+                const heading = document.createElement('strong'); heading.textContent = 'このファイルの変換候補'; recommendations.append(heading);
+                result.recommendations.forEach(function (recommendation) {
+                    const button = document.createElement('button');
+                    button.type = 'button'; button.className = 'recommendation';
+                    button.textContent = (recommendation.recommended ? 'おすすめ · ' : '') + recommendation.label;
+                    button.addEventListener('click', function () {
+                        const radio = radios.find(function (item) { return item.value === recommendation.key; });
+                        if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); window.scrollTo({ top: form.offsetTop, behavior: 'smooth' }); }
+                    });
+                    recommendations.append(button);
+                });
+                const best = result.recommendations.find(function (item) { return item.recommended; }) || result.recommendations[0];
+                const suggested = radios.find(function (item) { return item.value === best.key; });
+                if (suggested && !file.dataset.userSelectedOperation) {
+                    file.dataset.smartSelecting = 'true';
+                    suggested.checked = true;
+                    suggested.dispatchEvent(new Event('change', { bubbles: true }));
+                    file.dataset.smartSuggested = 'true';
+                    delete file.dataset.smartSelecting;
+                }
+            }
+
+            radios.forEach(function (radio) { radio.addEventListener('change', function () { if (!file.dataset.smartSelecting) { file.dataset.userSelectedOperation = 'true'; } }); });
+            analyzeButton.addEventListener('click', inspectSelectedFile);
+            quality.addEventListener('input', function () { qualityValue.value = quality.value; qualityValue.textContent = quality.value; });
+
+            const batchForm = document.getElementById('batch-form');
+            const batchFiles = document.getElementById('batch-files');
+            const batchStatus = document.getElementById('batch-status');
+            batchForm.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                const submitButton = document.getElementById('batch-submit');
+                submitButton.disabled = true;
+                batchStatus.textContent = 'ファイルをまとめて変換しています…';
+                try {
+                    const response = await fetch(batchForm.action, { method: 'POST', body: new FormData(batchForm), headers: { Accept: 'application/zip, application/json' } });
+                    if (!response.ok) { const payload = await response.json().catch(function () { return {}; }); throw new Error(payload.message || (payload.errors ? Object.values(payload.errors).flat()[0] : '一括変換に失敗しました。')); }
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'converted-files.zip'; link.click(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                    batchStatus.textContent = '変換が完了しました。ZIP をダウンロードしました。';
+                    batchForm.reset(); loadHistory();
+                } catch (error) { batchStatus.textContent = error instanceof Error ? error.message : '一括変換に失敗しました。'; }
+                finally { submitButton.disabled = false; }
+            });
+
+            async function loadHistory() {
+                const history = document.getElementById('conversion-history');
+                try {
+                    const response = await fetch('{{ route('converter.history', [], false) }}', { headers: { Accept: 'application/json' } });
+                    const entries = await response.json();
+                    history.replaceChildren();
+                    if (!entries.length) { const empty = document.createElement('li'); empty.textContent = 'まだ変換履歴はありません。'; history.append(empty); return; }
+                    entries.forEach(function (entry) { const item = document.createElement('li'); item.textContent = entry.name + ' → ' + entry.operation + ' (' + new Date(entry.at).toLocaleString('ja-JP') + ')'; history.append(item); });
+                } catch (_) { /* 履歴が取得できない場合も変換操作は継続できる */ }
+            }
+            loadHistory();
+
+            const presetSelect = document.getElementById('preset-select');
+            const favoriteList = document.getElementById('favorite-list');
+            function readSaved(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (_) { return []; } }
+            function renderSaved() {
+                presetSelect.querySelectorAll('option:not(:first-child)').forEach(function (option) { option.remove(); });
+                readSaved('converter-presets').forEach(function (preset, index) { const option = document.createElement('option'); option.value = String(index); option.textContent = preset.name; presetSelect.append(option); });
+                favoriteList.replaceChildren();
+                readSaved('converter-favorites').forEach(function (key) {
+                    const radio = radios.find(function (item) { return item.value === key; });
+                    if (!radio) { return; }
+                    const button = document.createElement('button'); button.type = 'button'; button.className = 'recommendation'; button.textContent = '★ ' + radio.dataset.label;
+                    button.addEventListener('click', function () { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }); favoriteList.append(button);
+                });
+            }
+            document.getElementById('save-preset').addEventListener('click', function () {
+                const name = window.prompt('プリセット名を入力してください'); if (!name || !name.trim()) { return; }
+                const presets = readSaved('converter-presets'); presets.unshift({ name: name.trim(), quality: quality.value, width: document.getElementById('image-width').value, height: document.getElementById('image-height').value, transparency: document.getElementById('preserve-transparency').checked, colorSpace: document.getElementById('color-space').value });
+                localStorage.setItem('converter-presets', JSON.stringify(presets.slice(0, 20))); renderSaved(); presetSelect.value = '0'; presetSelect.dispatchEvent(new Event('change'));
+            });
+            presetSelect.addEventListener('change', function () {
+                const preset = readSaved('converter-presets')[Number(presetSelect.value)]; if (!preset) { return; }
+                quality.value = preset.quality; quality.dispatchEvent(new Event('input')); document.getElementById('image-width').value = preset.width; document.getElementById('image-height').value = preset.height; document.getElementById('preserve-transparency').checked = preset.transparency; document.getElementById('color-space').value = preset.colorSpace || 'RGB';
+            });
+            document.getElementById('favorite-operation').addEventListener('click', function () {
+                const key = current().value; const favorites = readSaved('converter-favorites');
+                if (!favorites.includes(key)) { favorites.unshift(key); localStorage.setItem('converter-favorites', JSON.stringify(favorites.slice(0, 12))); }
+                renderSaved();
+            });
+            renderSaved();
 
             const selected = current();
             const start = selected ? groups.findIndex(function (group) { return group.contains(selected); }) : 0;

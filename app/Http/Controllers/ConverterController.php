@@ -73,6 +73,24 @@ class ConverterController extends Controller
             $pageNumber = $request->integer('page');
         }
 
+        $imageOptions = [];
+        if (in_array($operationName, ['image_to_png', 'image_to_jpeg', 'image_to_webp', 'image_to_bmp', 'image_to_gif', 'image_compress_webp'], true)) {
+            $request->validate([
+                'quality' => ['nullable', 'integer', 'min:10', 'max:100'],
+                'width' => ['nullable', 'integer', 'min:1', 'max:10000'],
+                'height' => ['nullable', 'integer', 'min:1', 'max:10000'],
+                'preserve_transparency' => ['nullable', 'boolean'],
+                'color_space' => ['nullable', 'in:RGB,grayscale'],
+            ]);
+            $imageOptions = [
+                'quality' => $request->integer('quality', 90),
+                'width' => $request->integer('width') ?: null,
+                'height' => $request->integer('height') ?: null,
+                'preserve_transparency' => $request->boolean('preserve_transparency'),
+                'color_space' => $request->input('color_space', 'RGB'),
+            ];
+        }
+
         $upload = $isTextInput ? null : $request->file('file');
 
         // 拡張子は使い方の案内として確認する。内容の検証は Python 側で行う。
@@ -126,7 +144,7 @@ class ConverterController extends Controller
 
             // 同時実行数の上限を超えているときは、変換を始めずに断る。
             $limiter->run(
-                fn () => $converter->convert($operationName, $workDir.'/'.$inputName, $outputPath, $pageNumber),
+                fn () => $converter->convert($operationName, $workDir.'/'.$inputName, $outputPath, $pageNumber, $imageOptions),
                 $converter->timeoutFor($operationName),
             );
 
@@ -145,6 +163,13 @@ class ConverterController extends Controller
                 File::deleteDirectory($workDir);
             }
         }
+
+        $request->session()->put('converter.history', array_slice(array_merge([[
+            'name' => $upload?->getClientOriginalName() ?? 'QRコード',
+            'output' => $this->downloadName($isTextInput ? 'qrcode' : $upload->getClientOriginalName(), $outputExtension),
+            'operation' => $operation['label'],
+            'at' => now()->toIso8601String(),
+        ]], $request->session()->get('converter.history', [])), 0, 20));
 
         return response()->streamDownload(
             function () use ($contents) {
