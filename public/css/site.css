@@ -373,14 +373,14 @@ main {
 
 .bench {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 25rem;
-    gap: 1.75rem;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 25rem);
+    gap: clamp(1rem, 2.5vw, 1.75rem);
     align-items: start;
 }
 
 .flow {
     display: grid;
-    gap: 1.75rem;
+    gap: clamp(1.25rem, 2.5vw, 1.75rem);
     min-width: 0;
 }
 
@@ -602,7 +602,8 @@ main {
 
 .station {
     position: sticky;
-    top: 5.5rem;
+    top: 5rem;
+    min-width: 0;
     background: var(--card);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
@@ -695,6 +696,7 @@ main {
 .readout-line {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.7rem;
     min-height: 3.5rem;
 }
@@ -1087,7 +1089,7 @@ main {
 
 /* ---------- 画面が狭いとき ---------- */
 
-@media (max-width: 66rem) {
+@media (max-width: 60rem) {
     .bench {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -1105,6 +1107,14 @@ main {
 
     .wrap {
         padding: 0 1rem;
+    }
+
+    .page-head {
+        margin-bottom: 1.35rem;
+    }
+
+    .page-lead {
+        font-size: var(--step--1);
     }
 
     main {
@@ -1126,7 +1136,7 @@ main {
     }
 
     .rail-list {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.5rem;
     }
 
@@ -1148,12 +1158,64 @@ main {
         padding-inline: 1rem;
     }
 
+    .group-head {
+        gap: 0.65rem;
+        padding-top: 1.1rem;
+        flex-wrap: wrap;
+    }
+
+    .group-limit {
+        margin-left: auto;
+        max-width: 100%;
+        white-space: normal;
+        text-align: center;
+    }
+
+    .choice-face {
+        min-height: 3.25rem;
+        padding-inline: 0.85rem;
+    }
+
     .hero {
         padding: 2rem 1.5rem 2.25rem;
     }
 
     .station {
         padding: 1.15rem;
+    }
+
+    .station-head {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .state-pill {
+        max-width: 100%;
+    }
+
+    .readout-line {
+        gap: 0.5rem;
+    }
+
+    .readout-in {
+        flex-basis: calc(100% - 3rem);
+    }
+
+    .readout-arrow {
+        order: 1;
+        margin-inline: auto;
+        transform: rotate(90deg);
+    }
+
+    .readout-out {
+        order: 2;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    .button {
+        min-height: 3rem;
+        padding-inline: 1.25rem;
     }
 
     .spec {
@@ -1232,4 +1294,30 @@ main {
     .inspector-facts { grid-template-columns: minmax(6rem, 0.4fr) 1fr; }
     .site-header .wrap { flex-wrap: wrap; padding-block: 0.5rem; }
     .site-nav { order: 3; width: 100%; justify-content: center; }
+}
+
+@media (max-width: 24rem) {
+    .wrap {
+        padding-inline: 0.75rem;
+    }
+
+    .wordmark {
+        font-size: var(--step--1);
+    }
+
+    .site-nav a {
+        padding-inline: 0.55rem;
+    }
+
+    .rail-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .state-pill {
+        font-size: 0.72rem;
+    }
+
+    .inspector-facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
