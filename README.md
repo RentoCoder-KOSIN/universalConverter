@@ -42,6 +42,8 @@ php artisan key:generate
 python3 -m venv .venv
 .venv/bin/pip install -r python/requirements.txt
 # .env の CONVERTER_PYTHON を .venv/bin/python のフルパスにする
+touch database/database.sqlite
+php artisan migrate --force
 
 # 3. FFmpeg（音声・動画の変換用）
 sudo apt install ffmpeg       # Debian / Ubuntu。macOS は brew install ffmpeg
