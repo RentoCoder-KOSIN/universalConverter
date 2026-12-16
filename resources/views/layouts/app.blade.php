@@ -3,6 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#6f57e8">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('icons/icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}">
     <script>
         (() => {
             const theme = localStorage.getItem('converter-theme');
@@ -52,6 +56,14 @@
     @stack('scripts')
     <script>
         (() => {
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('{{ asset('sw.js') }}').catch((error) => {
+                        console.error('Service worker registration failed:', error);
+                    });
+                });
+            }
+
             const button = document.getElementById('theme-toggle');
             const media = window.matchMedia('(prefers-color-scheme: dark)');
             const isDark = () => document.documentElement.dataset.theme
