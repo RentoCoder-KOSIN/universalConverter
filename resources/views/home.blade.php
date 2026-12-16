@@ -18,6 +18,14 @@
         <a class="button" href="{{ route('converter.index') }}">変換をはじめる</a>
     </section>
 
+    <aside class="install-guide" aria-labelledby="install-guide-title">
+        <span class="install-guide-icon" aria-hidden="true">＋</span>
+        <div>
+            <h2 id="install-guide-title">ホーム画面に追加</h2>
+            <p>iPhone・iPadではSafariでこのページを開き、共有ボタンから「ホーム画面に追加」を選ぶと、専用アイコンからすぐに使えます。</p>
+        </div>
+    </aside>
+
     <section class="spec" aria-label="対応している変換">
         @foreach ($groups as $group => $items)
             @php

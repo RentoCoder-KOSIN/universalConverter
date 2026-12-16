@@ -1,6 +1,6 @@
 {
     "name": "Universal Converter",
-    "short_name": "Converter",
+    "short_name": "ファイル変換",
     "description": "ファイルの形式をかんたんに変換・解析",
     "lang": "ja",
     "start_url": "/",
@@ -18,6 +18,12 @@
         {
             "src": "/icons/icon-192.png",
             "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/apple-touch-icon.png",
+            "sizes": "180x180",
             "type": "image/png",
             "purpose": "any"
         },

@@ -973,6 +973,41 @@ main {
     margin-bottom: 1.75rem;
 }
 
+.install-guide {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin: 0 0 2rem;
+    padding: 1.15rem 1.35rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--card) 88%, var(--primary-soft));
+}
+
+.install-guide-icon {
+    display: grid;
+    flex: 0 0 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border-radius: 0.8rem;
+    background: var(--primary-soft);
+    color: var(--primary-deep);
+    font-size: 1.6rem;
+    font-weight: 500;
+    line-height: 1;
+}
+
+.install-guide h2 {
+    margin-bottom: 0.2rem;
+    font-size: 1.05rem;
+}
+
+.install-guide p {
+    color: var(--ink-2);
+    font-size: var(--step--1);
+    line-height: 1.7;
+}
+
 .spec {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
